@@ -447,7 +447,7 @@
     </div>
     <div class="msg" id="inviteMsg" role="status"></div>
     <details class="panel" data-k="home-a2hs"><summary>Add it to your Home Screen</summary><div class="inner">
-      <p style="margin-bottom:8px"><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.</p>
+      <p style="margin-bottom:8px"><b>iPhone:</b> tap your browser's Share button, then Add to Home Screen.</p>
       <p style="margin-bottom:8px"><b>Android:</b> in Chrome, tap the menu, then Add to Home screen.</p>
       <p class="small">Open the icon once with internet. It asks for the PIN and your name again, because an installed icon keeps its own data. After that it works without a signal.</p>
     </div></details>
@@ -1545,7 +1545,7 @@ const TOUR=[
  {tab:"boat",sel:'.tab.active .seg button[data-tab="boat"]',t:"Boat",p:"What is already on the boat, so we don't pack duplicates."},
  {tab:"stops",sel:'.tab.active .seg button[data-tab="stops"]',t:"Stops",p:"A guide to each likely anchorage: moorings, food, snorkeling. It works with no signal."},
  {tab:"links",sel:'.tab.active .seg button[data-tab="links"]',t:"Links",p:"Weather, charts and mooring reservations. Download offline charts before we leave home."},
- {mid:true,tab:"home",id:"a2hs",skipIf:()=>isInstalled(),t:"Add it to your Home Screen",p:()=>isIOS()?"On iPhone, tap the Share button at the bottom of Safari, then Add to Home Screen. It keeps you signed in and opens like any other app.":"Open your browser's menu and choose Add to Home Screen or Install app. It keeps you signed in and opens like any other app."},
+ {mid:true,tab:"home",id:"a2hs",skipIf:()=>isInstalled(),t:"Add it to your Home Screen",p:()=>isIOS()?"On iPhone, tap your browser's Share button, then Add to Home Screen. It keeps you signed in and opens like any other app.":"Open your browser's menu and choose Add to Home Screen or Install app. It keeps you signed in and opens like any other app."},
  {mid:true,tab:"home",t:"You're all set",p:"Start with the Needs you list on Home. You can replay this tour anytime with Take the tour on Home."}
 ];
 let tourI=-1, tourOn=false, tourPending=false, tourSteps=TOUR;
@@ -1879,7 +1879,7 @@ if(TABS.includes(initialTab)) showTab(initialTab);
 
 /* ───── PIN gate (a courtesy lock for the crew, not security) ───── */
 const PIN="0212";
-const BUILD="r12";   // bumped on every release so open copies know a newer one exists
+const BUILD="r13";   // bumped on every release so open copies know a newer one exists
 function tryPin(){
   const v=$("#pin").value.replace(/\D/g,"");
   if(v.length<4) return;
