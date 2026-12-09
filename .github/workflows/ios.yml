@@ -1,0 +1,92 @@
+name: iOS TestFlight build
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Use newest Xcode available
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $X"
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Install and add iOS platform
+        working-directory: app
+        run: |
+          npm install
+          sh build-www.sh
+          npx cap add ios
+          cp native/AppDelegate.swift ios/App/App/AppDelegate.swift
+
+      - name: Firebase config, push entitlement, Info.plist
+        working-directory: app
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          echo "${{ secrets.GOOGLE_SERVICE_INFO_PLIST_B64 }}" | base64 --decode > ios/App/App/GoogleService-Info.plist
+          cat > ios/App/App/App.entitlements <<'PL'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>aps-environment</key><string>production</string></dict></plist>
+          PL
+          sed -i '' 's/^          //' ios/App/App/App.entitlements
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string remote-notification" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" ios/App/App/Info.plist || true
+          # App icon: upscale 512 icon to 1024, no alpha
+          ICON=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          sips -z 1024 1024 ../icon-512.png --out /tmp/i.png
+          sips -s format jpeg /tmp/i.png --out /tmp/i.jpg
+          sips -s format png /tmp/i.jpg --out "$ICON/AppIcon-512@2x.png"
+          # Firebase messaging pod
+          sed -i '' "s/^\( *\)capacitor_pods$/\1capacitor_pods\n\1pod 'FirebaseMessaging'/" ios/App/Podfile
+          grep -n "FirebaseMessaging" ios/App/Podfile
+          gem install xcodeproj --user-install >/dev/null 2>&1 || true
+          ruby native/configure.rb
+          (cd ios/App && pod install)
+
+      - name: Write App Store Connect API key
+        run: |
+          mkdir -p ~/private_keys
+          echo "${{ secrets.ASC_KEY_P8 }}" > ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
+
+      - name: Archive
+        working-directory: app/ios/App
+        run: |
+          xcodebuild archive -workspace App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/App.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8 \
+            -authenticationKeyID ${{ secrets.ASC_KEY_ID }} \
+            -authenticationKeyIssuerID ${{ secrets.ASC_ISSUER_ID }}
+
+      - name: Export and upload to TestFlight
+        working-directory: app/ios/App
+        run: |
+          cat > $RUNNER_TEMP/export.plist <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+          <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PL
+          sed -i '' 's/^          //' $RUNNER_TEMP/export.plist
+          xcodebuild -exportArchive -archivePath $RUNNER_TEMP/App.xcarchive \
+            -exportOptionsPlist $RUNNER_TEMP/export.plist -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8 \
+            -authenticationKeyID ${{ secrets.ASC_KEY_ID }} \
+            -authenticationKeyIssuerID ${{ secrets.ASC_ISSUER_ID }}

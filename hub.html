@@ -868,6 +868,11 @@ const PLAN_SEEDS = Array.from({length:8},(_,i)=>({
 /* ───── helpers ───── */
 const $ = (s)=>document.querySelector(s);
 const esc = (s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* one-time reset of per-device state (bump DATA_EPOCH to make every device start fresh) */
+const DATA_EPOCH="2026-12-09";
+try{ if(localStorage.getItem("bviEpoch")!==DATA_EPOCH){ ["bviHubName","bviHubTour","bviHubChecks","bviHubGearLocal","bviHubOrg","bviOpen"].forEach(k=>localStorage.removeItem(k)); localStorage.setItem("bviEpoch",DATA_EPOCH); } }catch(e){}
+const IS_NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+if(IS_NATIVE){ document.addEventListener("DOMContentLoaded",()=>{ const e=document.querySelector('[data-k="home-a2hs"]'); if(e) e.remove(); }); }
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const OPEN=(()=>{try{const v=JSON.parse(localStorage.getItem("bviOpen")||"{}");return v&&typeof v==="object"?v:{};}catch(e){return {};}})();
@@ -1544,7 +1549,7 @@ const TOUR=[
  {mid:true,tab:"home",t:"You're all set",p:"Start with the Needs you list on Home. You can replay this tour anytime with Take the tour on Home."}
 ];
 let tourI=-1, tourOn=false, tourPending=false, tourSteps=TOUR;
-const isInstalled=()=>{ try{ return window.navigator.standalone===true || (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches); }catch(e){ return false; } };
+const isInstalled=()=>{ try{ return IS_NATIVE || window.navigator.standalone===true || (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches); }catch(e){ return false; } };
 const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 const tourSeen=()=>{ try{return localStorage.getItem(TOUR_KEY)==="1";}catch(e){return false;} };
 function tourMark(){ try{localStorage.setItem(TOUR_KEY,"1");}catch(e){} }
@@ -1874,7 +1879,7 @@ if(TABS.includes(initialTab)) showTab(initialTab);
 
 /* ───── PIN gate (a courtesy lock for the crew, not security) ───── */
 const PIN="0212";
-const BUILD="r11";   // bumped on every release so open copies know a newer one exists
+const BUILD="r12";   // bumped on every release so open copies know a newer one exists
 function tryPin(){
   const v=$("#pin").value.replace(/\D/g,"");
   if(v.length<4) return;
