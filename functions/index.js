@@ -5,9 +5,9 @@ admin.initializeApp();
 const db = admin.firestore();
 const REGION = "us-central1";
 
-async function devices(filter) {
+async function devices(filter, cat) {
   const snap = await db.collection("hubDevices").get();
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.token && (!filter || filter(d)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.token && (!cat || !d.prefs || d.prefs[cat] !== false) && (!filter || filter(d)));
 }
 
 // Same idea as the app's sameName(): exact match, or one side is a single first name.
@@ -38,7 +38,7 @@ async function send(list, title, body, tab) {
 
 exports.onNewPoll = onDocumentCreated({ document: "hubPulse/{id}", region: REGION }, async (ev) => {
   const p = ev.data.data();
-  await send(await devices((d) => !sameName(d.name, p.by)), "New poll", String(p.q || "Cast your vote").slice(0, 120), "polls");
+  await send(await devices((d) => !sameName(d.name, p.by), "polls"), "New poll", String(p.q || "Cast your vote").slice(0, 120), "polls");
 });
 
 exports.onExpenseRequest = onDocumentCreated({ document: "hubLedger/{id}", region: REGION }, async (ev) => {
@@ -47,7 +47,7 @@ exports.onExpenseRequest = onDocumentCreated({ document: "hubLedger/{id}", regio
   const cfg = await db.collection("hubLedger").doc("config").get();
   const holder = cfg.exists ? cfg.data().holder : "";
   const amt = "$" + (Number(e.amount || 0) / 100).toFixed(2);
-  await send(await devices((d) => sameName(d.name, holder)), "Expense waiting for your OK", `${e.by || "Someone"}: ${amt}${e.note ? " · " + e.note : ""}`.slice(0, 140), "money");
+  await send(await devices((d) => sameName(d.name, holder), "money"), "Expense waiting for your OK", `${e.by || "Someone"}: ${amt}${e.note ? " · " + e.note : ""}`.slice(0, 140), "money");
 });
 
 exports.onPlanChange = onDocumentUpdated({ document: "hubPassage/{id}", region: REGION }, async (ev) => {
@@ -56,5 +56,5 @@ exports.onPlanChange = onDocumentUpdated({ document: "hubPassage/{id}", region: 
   const a = ev.data.before.data(), b = ev.data.after.data();
   const changed = ["from", "to", "depart", "arrive", "moor"].filter((k) => String(a[k] || "") !== String(b[k] || ""));
   if (!changed.length) return;
-  await send(await devices(), "Plan updated", `Day ${id.split("-")[1]}: ${b.from || "?"} to ${b.to || "?"}`, "plan");
+  await send(await devices(null, "plan"), "Plan updated", `Day ${id.split("-")[1]}: ${b.from || "?"} to ${b.to || "?"}`, "plan");
 });

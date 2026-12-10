@@ -292,9 +292,16 @@
   .gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px}
   .gal:empty{display:none}
   .gal img{flex:0 0 82%;max-width:340px;height:190px;object-fit:cover;border-radius:12px;scroll-snap-align:start;background:#dfeceb}
+  .prefrow{display:flex;align-items:center;gap:12px;min-height:48px;font-size:16px}
+  .prefrow input{width:22px;height:22px}
+  .homefoot{margin-top:18px;font-size:15px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+  .homefoot a{color:inherit}
+  #offBar{display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#7a4a00;color:#fff;font-size:14px;text-align:center;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top))}
+  #offBar.show{display:block}
 </style>
 </head>
 <body>
+<div id="offBar" role="status">You're offline. Showing the last info we have.</div>
 <script>try{if(localStorage.getItem("bviHubPin")==="ok")document.documentElement.classList.add("unlocked")}catch(e){}</script>
 <div id="gate" role="dialog" aria-modal="true" aria-label="Enter crew PIN">
   <svg class="scene" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
@@ -451,6 +458,15 @@
       <p style="margin-bottom:8px"><b>Android:</b> in Chrome, tap the menu, then Add to Home screen.</p>
       <p class="small">Open the icon once with internet. It asks for the PIN and your name again, because an installed icon keeps its own data. After that it works without a signal.</p>
     </div></details>
+    <details class="panel" id="notifPanel" data-k="home-notif" style="display:none"><summary>Notifications</summary><div class="inner">
+      <div id="notifOff"><p class="small" style="margin-bottom:10px">Get a ping when there's a new poll, an expense waiting for the fund holder, or a change to the week plan. Nothing else.</p><button class="btn" type="button" data-act="pushOn">Turn on notifications</button></div>
+      <div id="notifOn" style="display:none"><p class="small" style="margin-bottom:8px">Notifications are on. Choose what you get:</p>
+        <label class="prefrow"><input type="checkbox" data-pref="polls"> New polls</label>
+        <label class="prefrow"><input type="checkbox" data-pref="money"> Expenses waiting for me (fund holder)</label>
+        <label class="prefrow"><input type="checkbox" data-pref="plan"> Plan changes</label>
+      </div>
+    </div></details>
+    <div class="homefoot"><a href="https://bvi.sanklpa.com/privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <button class="x" type="button" data-act="removeMe">Remove me from the crew</button></div>
     <div style="margin-top:14px"><button class="x" data-act="lock">Lock this device</button></div>
   </div>
 </section>
@@ -936,7 +952,7 @@ if (configured) {
       }
       else if(myName && !myCrew() && document.documentElement.classList.contains("unlocked")) openWelcome(false,{name:myName,cabin:"",phone:"",arrive:""});
 
-      if(myCrew()) registerPush();
+      if(myCrew()) registerPush(false);
     });
   } catch(e){ console.error(e); setBadge("off","Offline"); mode="local"; items=lsGet("bviHubGearLocal",[]); }
 } else {
@@ -1625,25 +1641,48 @@ document.querySelectorAll(".gal[data-g]").forEach(g=>{
 
 /* ───── native push (Capacitor iOS app only; no-op in the browser) ───── */
 let pushDone=false;
-async function registerPush(){
+const PUSH_DEFAULT={polls:true,money:true,plan:true};
+const pushPrefs=()=>Object.assign({},PUSH_DEFAULT,lsGet("bviPushPrefs",{}));
+function renderNotif(){
+  const p=$("#notifPanel"); if(!p) return;
+  if(!IS_NATIVE){ p.style.display="none"; return; }
+  p.style.display="";
+  const on=!!lsGet("bviPushOn",false), pr=pushPrefs();
+  $("#notifOff").style.display=on?"none":"";
+  $("#notifOn").style.display=on?"":"none";
+  p.querySelectorAll("[data-pref]").forEach(i=>{ i.checked=pr[i.dataset.pref]!==false; });
+}
+async function registerPush(userInitiated){
   try{
     const C=window.Capacitor; if(pushDone||!C||!C.isNativePlatform||!C.isNativePlatform()||!db||!myName) return;
     const P=(C.registerPlugin?C.registerPlugin("PushNotifications"):(C.Plugins&&C.Plugins.PushNotifications)); if(!P) return;
+    let perm=await P.checkPermissions();
+    if(perm.receive==="prompt" && userInitiated) perm=await P.requestPermissions();
+    if(perm.receive!=="granted"){ if(userInitiated) alert("Notifications are off for this app. You can turn them on in iPhone Settings, then Notifications."); return; }
     pushDone=true;
     P.addListener("registration",async(t)=>{
       try{
         const tok=String(t.value||""); if(!tok) return;
         let h=0; for(const ch of tok) h=(h*31+ch.charCodeAt(0))|0;
-        await setDoc(doc(db,"hubDevices",keyOf(myName.toLowerCase())+"_"+(h>>>0).toString(36)),{name:myName,token:tok,platform:"ios",updatedAt:Date.now()},{merge:true});
+        const id=keyOf(myName.toLowerCase())+"_"+(h>>>0).toString(36);
+        await setDoc(doc(db,"hubDevices",id),{name:myName,token:tok,platform:"ios",updatedAt:Date.now(),prefs:pushPrefs()},{merge:true});
+        lsSet("bviPushDoc",id); lsSet("bviPushOn",true); renderNotif();
       }catch(e){ console.warn("push token save:",e&&e.message); }
     });
     P.addListener("registrationError",(e)=>console.warn("push reg:",e));
-    P.addListener("pushNotificationActionPerformed",(n)=>{ const tab=n&&n.notification&&n.notification.data&&n.notification.data.tab; if(tab&&document.querySelector('[data-tab="'+tab+'"]')) location.hash="#"+tab; });
-    let perm=await P.checkPermissions();
-    if(perm.receive==="prompt") perm=await P.requestPermissions();
-    if(perm.receive==="granted") await P.register();
+    P.addListener("pushNotificationActionPerformed",(n)=>{ const tab=n&&n.notification&&n.notification.data&&n.notification.data.tab; if(tab&&document.querySelector('[data-tab="'+tab+'"]')) showTab(tab); });
+    await P.register();
   }catch(e){ console.warn("push:",e&&e.message); }
 }
+document.addEventListener("change",async(e)=>{
+  const i=e.target&&e.target.closest&&e.target.closest("[data-pref]"); if(!i) return;
+  const pr=pushPrefs(); pr[i.dataset.pref]=i.checked; lsSet("bviPushPrefs",pr);
+  const id=lsGet("bviPushDoc",""); if(id&&db){ try{ await setDoc(doc(db,"hubDevices",id),{prefs:pr,updatedAt:Date.now()},{merge:true}); }catch(err){ console.warn("pref save:",err&&err.message); } }
+});
+window.addEventListener("online",()=>$("#offBar").classList.remove("show"));
+window.addEventListener("offline",()=>$("#offBar").classList.add("show"));
+if(!navigator.onLine) document.addEventListener("DOMContentLoaded",()=>$("#offBar").classList.add("show"));
+renderNotif();
 /* ───── events ───── */
 document.addEventListener("input",(e)=>{ if(e.target&&e.target.id==="stopQ") renderStops(); });
 document.addEventListener("click", async (e)=>{
@@ -1807,6 +1846,16 @@ document.addEventListener("click", async (e)=>{
       const c=crew.find(x=>x.id===id);
       if(c && confirm("Remove "+c.name+" from the crew list?")) await deleteDoc(doc(db,"hubCrew",id));
     }
+    else if(act==="pushOn"){ await registerPush(true); }
+    else if(act==="removeMe"){
+      if(!confirm("Remove you from the crew? This deletes your crew entry and stops notifications on this phone. Expenses and votes you already entered stay.")) return;
+      try{
+        const me=myCrew(); if(me) await deleteDoc(doc(db,"hubCrew",me.id));
+        const did=lsGet("bviPushDoc",""); if(did) await deleteDoc(doc(db,"hubDevices",did));
+      }catch(err){ alert("Couldn't remove you right now: "+(err&&err.message||"try again with a connection")); return; }
+      ["bviHubName","bviHubTour","bviPushDoc","bviPushOn","bviPushPrefs"].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+      location.reload();
+    }
     else if(act==="lock"){
       try{localStorage.removeItem("bviHubPin")}catch(e){}
       document.documentElement.classList.remove("unlocked"); $("#pin").value=""; $("#pinMsg").textContent=""; $("#pin").focus(); window.scrollTo({top:0});
@@ -1879,7 +1928,7 @@ if(TABS.includes(initialTab)) showTab(initialTab);
 
 /* ───── PIN gate (a courtesy lock for the crew, not security) ───── */
 const PIN="0212";
-const BUILD="r13";   // bumped on every release so open copies know a newer one exists
+const BUILD="r14";   // bumped on every release so open copies know a newer one exists
 function tryPin(){
   const v=$("#pin").value.replace(/\D/g,"");
   if(v.length<4) return;

@@ -46,7 +46,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" ios/App/App/Info.plist || true
           # App icon: upscale 512 icon to 1024, no alpha
           ICON=ios/App/App/Assets.xcassets/AppIcon.appiconset
-          sips -z 1024 1024 ../icon-512.png --out /tmp/i.png
+          SRC=../icon-512.png; [ -f icon-1024.png ] && SRC=icon-1024.png
+          sips -z 1024 1024 "$SRC" --out /tmp/i.png
           sips -s format jpeg /tmp/i.png --out /tmp/i.jpg
           sips -s format png /tmp/i.jpg --out "$ICON/AppIcon-512@2x.png"
           # Firebase messaging pod
