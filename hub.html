@@ -1553,7 +1553,7 @@ const TOUR=[
  {mid:true,t:"Welcome aboard",p:()=>`A one-minute tour${myName?", "+myName.split(" ")[0]:""}. Each page has one job, and knowing the job means you'll know where to go.`},
  {tab:"home",sel:'.tabbar button[data-tab="home"]',t:"Home",p:"Your daily check-in. See the countdown, today's plan, and a short list of things only you need to do."},
  {tab:"plan",sel:'.tabbar button[data-tab="plan"]',t:"Plan",p:"The day-by-day route: where we sleep, mooring status and notes. Tap a day to see details."},
- {tab:"gear",sel:'.tabbar button[data-tab="gear"]',t:"Gear",p:"Stops us all packing the same cooler. Tap an item to volunteer to bring it, or suggest something new."},
+ {tab:"gear",sel:'.tabbar button[data-tab="gear"]',t:"Gear",p:"Stops us all packing the same cooler. Open a category, then tap an item to volunteer to bring it, or suggest something new."},
  {tab:"polls",sel:'.tabbar button[data-tab="polls"]',t:"Polls",p:"Group decisions live here, like Anegada or skip it. Rank the options and add a reason if you want."},
  {tab:"money",sel:'.tabbar button[data-tab="money"]',t:"Money",p:"The trip fund balance, what each cabin has paid in, and a way to be reimbursed if you pay for something."},
  {tab:"info",sel:'.tabbar button[data-tab="info"]',t:"Info",p:"The essentials in one place: key dates, the emergency card and trip reminders. It has four more pages across the top."},
@@ -1562,6 +1562,7 @@ const TOUR=[
  {tab:"stops",sel:'.tab.active .seg button[data-tab="stops"]',t:"Stops",p:"A guide to each likely anchorage: moorings, food, snorkeling. It works with no signal."},
  {tab:"links",sel:'.tab.active .seg button[data-tab="links"]',t:"Links",p:"Weather, charts and mooring reservations. Download offline charts before we leave home."},
  {mid:true,tab:"home",id:"a2hs",skipIf:()=>isInstalled(),t:"Add it to your Home Screen",p:()=>isIOS()?"On iPhone, tap your browser's Share button, then Add to Home Screen. It keeps you signed in and opens like any other app.":"Open your browser's menu and choose Add to Home Screen or Install app. It keeps you signed in and opens like any other app."},
+ {mid:true,tab:"home",id:"notif",skipIf:()=>!IS_NATIVE,t:"Turn on notifications",p:"On Home, open Notifications and switch them on. You'll get a ping for new polls, expenses waiting for the fund holder, and plan changes, and you choose which."},
  {mid:true,tab:"home",t:"You're all set",p:"Start with the Needs you list on Home. You can replay this tour anytime with Take the tour on Home."}
 ];
 let tourI=-1, tourOn=false, tourPending=false, tourSteps=TOUR;
@@ -1581,7 +1582,7 @@ function maybeTour(){
   };
   setTimeout(wait,400);
 }
-function startTour(force){ if(tourOn) return; tourOn=true; tourI=0; tourSteps=TOUR.filter(s=>!(s.skipIf&&s.skipIf())); $("#tour").classList.add("on"); document.body.style.overflow="hidden"; tourShow(); }
+function startTour(force){ if(tourOn) return; tourOn=true; tourI=0; if(!force) tourMark(); tourSteps=TOUR.filter(s=>!(s.skipIf&&s.skipIf())); $("#tour").classList.add("on"); document.body.style.overflow="hidden"; tourShow(); }
 function endTour(){
   tourOn=false; $("#tour").classList.remove("on"); document.body.style.overflow=""; tourMark(); showTab("home");
 }
@@ -1928,7 +1929,7 @@ if(TABS.includes(initialTab)) showTab(initialTab);
 
 /* ───── PIN gate (a courtesy lock for the crew, not security) ───── */
 const PIN="0212";
-const BUILD="r14";   // bumped on every release so open copies know a newer one exists
+const BUILD="r15";   // bumped on every release so open copies know a newer one exists
 function tryPin(){
   const v=$("#pin").value.replace(/\D/g,"");
   if(v.length<4) return;
