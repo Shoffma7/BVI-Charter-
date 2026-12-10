@@ -579,7 +579,9 @@
     </div>
   </div>
 
+  <div id="settleUp"></div>
   <div id="fundSummary"></div>
+  <div id="splitWrap"></div>
   <div class="msg" id="holderNote" style="margin:10px 0"></div>
   <div id="requests"></div>
   <div id="paidIn"></div>
@@ -945,7 +947,7 @@ if (configured) {
     listen(collection(db,"hubPulse"),(a)=>{polls=a; renderPolls(); renderHomeStats();});
     listen(collection(db,"hubLedger"),(a)=>{ledger=a; renderMoney(); renderHomeStats();});
     listen(collection(db,"hubCrew"),(a)=>{
-      crew=a; crewLoaded=true; renderCrew(); renderGear();
+      crew=a; crewLoaded=true; renderCrew(); renderGear(); renderMoney();
       if($("#welcome").classList.contains("show")){
         renderWelcomeList(); renderCabinPick();
         if(crew.length && $("#welNew").style.display!=="none" && !$("#myName").value && !$("#myName").readOnly){ showWelView("list"); }
@@ -1243,8 +1245,65 @@ function fundCalc(){
 function cabinCouples(){
   return [1,2,3,4,5,6].map(n=>{ const w=crew.filter(c=>String(c.cabin)===String(n)); return {n,names:w.map(c=>String(c.name||"").split(" ")[0]).filter(Boolean).sort()}; }).filter(x=>x.names.length);
 }
+function lastOf(n){ const p=String(n||"").trim().split(/\s+/); return p.length>1?p[p.length-1]:p[0]||""; }
+function cabLabel(n){
+  const w=crew.filter(c=>String(c.cabin)===String(n)); const ls=[...new Set(w.map(c=>lastOf(c.name)).filter(Boolean))];
+  return ls.length?ls.join(" & "):"Cabin "+n;
+}
+function myCabinN(){ const m=myCrew(); return m&&m.cabin?String(m.cabin):""; }
+let splitSel=null;
+function splitShare(e){ const w=e.with||[]; return w.length?Math.floor((e.amount||0)/w.length):0; }
+function splitDebts(){ // open IOUs: {id,from,to,amt,e}
+  const out=[];
+  ledger.filter(e=>e.kind==="split"&&!e.voided).forEach(e=>{
+    const sh=splitShare(e); (e.with||[]).forEach(n=>{ if(String(n)!==String(e.payerCabin)&&!(e.paid&&e.paid[n])) out.push({id:e.id,from:String(n),to:String(e.payerCabin),amt:sh,e}); });
+  });
+  return out;
+}
+function renderSplits(){
+  const box=$("#splitWrap"), su=$("#settleUp");
+  if(mode!=="cloud"){ box.innerHTML=""; su.innerHTML=""; return; }
+  const couples=cabinCouples(), cfg=ledger.find(e=>e.id==="config"), mine=myCabinN();
+  if(!splitSel&&couples.length) splitSel=new Set(couples.map(c=>String(c.n)));
+  // settle-up
+  const debts=splitDebts(); const net={};
+  debts.forEach(d=>{ const k=d.from<d.to?d.from+">"+d.to:d.to+">"+d.from; const sgn=d.from<d.to?1:-1; net[k]=(net[k]||0)+sgn*d.amt; });
+  const lines=Object.keys(net).filter(k=>net[k]!==0).map(k=>{ const [a,b]=k.split(">"); return net[k]>0?{from:a,to:b,amt:net[k]}:{from:b,to:a,amt:-net[k]}; });
+  const f=cfg?fundCalc():null;
+  let h='<div class="panel pad2" style="margin-bottom:12px"><div style="font-weight:700;margin-bottom:6px">Settle up</div>';
+  if(f&&couples.length) h+=`<div class="row" style="padding:6px 0"><div><div class="t">Fund left, per couple</div><div class="n">${usd(f.bal)} across ${couples.length} cabins</div></div><div class="amt">${usd(Math.floor(f.bal/couples.length))}</div></div>`;
+  const mineL=lines.filter(l=>l.from===mine||l.to===mine), otherL=lines.filter(l=>!(l.from===mine||l.to===mine));
+  const L=(l)=>`<div class="row" style="padding:6px 0"><div class="t">${esc(cabLabel(l.from))} owes ${esc(cabLabel(l.to))}</div><div class="amt">${usd(l.amt)}</div></div>`;
+  if(!lines.length) h+='<div class="small" style="margin-top:6px">No couple owes another couple anything.</div>';
+  else h+=(mineL.length?`<div class="small" style="margin-top:6px">You</div>`+mineL.map(L).join(""):"")+(otherL.length?`<div class="small" style="margin-top:6px">Everyone else</div>`+otherL.map(L).join(""):"");
+  su.innerHTML=h+'</div>';
+  // split card
+  const rows=ledger.filter(e=>e.kind==="split").sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const can=myName&&mine;
+  const logHtml=rows.map(e=>{
+    const sh=splitShare(e), canVoid=!e.voided&&myName&&(sameName(e.by,myName)||(cfg&&isHolderName(cfg)));
+    const dl=(e.with||[]).filter(n=>String(n)!==String(e.payerCabin)).map(n=>{
+      const pd=e.paid&&e.paid[n]; const canMark=!e.voided&&!pd&&(String(n)===mine||String(e.payerCabin)===mine);
+      return `<div class="small" style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:3px 0"><span>${esc(cabLabel(n))} · ${usd(sh)}</span>${pd?'<span class="lock ok2">Paid</span>':(canMark?`<button class="btn ghost" type="button" data-act="splitPaid" data-id="${esc(e.id)}" data-n="${esc(n)}">Mark paid</button>`:'<span class="lock openc">Owes</span>')}</div>`;
+    }).join("");
+    return `<div class="item ${e.voided?"void":""}" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><div class="body"><div class="nm">${esc(e.note||e.cat)}</div><div class="nt">${esc(e.cat)} · paid by ${esc(cabLabel(e.payerCabin))} · ${esc(e.date||"")}${e.voided?" · voided":""}</div></div><div style="text-align:right"><div class="amt">${usd(e.amount||0)}</div>${canVoid?`<button class="x" data-act="void" data-id="${esc(e.id)}">Void</button>`:""}</div></div>${dl}</div>`;
+  }).join("");
+  keepInputs(box,()=>{
+    box.innerHTML=`<details class="panel" data-k="money-split" ${isOpen("money-split",false)?"open":""} style="margin-bottom:12px"><summary><span class="dsum"><b>Split with some couples</b><span class="rt">${rows.filter(e=>!e.voided).length} logged</span></span></summary><div class="inner">
+      <p class="small" style="margin-bottom:8px">Paid for something ashore that only some couples shared? Log it here. It splits equally and stays outside the fund. The whole crew can see it.</p>`+
+      (can?`<div class="form" style="margin-top:0"><div class="two2"><input type="number" id="spAmt" min="0.01" step="0.01" placeholder="Total ($)" aria-label="Total you paid"><select id="spCat" aria-label="Category">${LCATS.map(c=>`<option>${esc(c[0])}</option>`).join("")}</select></div>
+      <input type="text" id="spNote" placeholder="What was it? (e.g. Dinner at Foxy's)" maxlength="100" aria-label="What it was for">
+      <div class="small" style="margin:4px 0">Split between (you paid, as ${esc(cabLabel(mine))})</div>
+      <div class="chips">${couples.map(c=>`<button type="button" class="chip ${(splitSel||new Set()).has(String(c.n))?"sel":""}" data-act="splitTog" data-n="${c.n}" aria-pressed="${(splitSel||new Set()).has(String(c.n))}">${esc(cabLabel(c.n))}</button>`).join("")}</div>
+      <button class="btn buoy" type="button" data-act="splitAdd">Log split</button><div class="msg" id="spMsg"></div></div>`
+      :`<div class="empty">${myName?"Pick your cabin under Info, then Crew, to log a split.":"Tap your name at the top first."}</div>`)+
+      (logHtml?`<div style="margin-top:10px">${logHtml}</div>`:"")+`</div></details>`;
+  });
+}
+
 function renderMoney(){
   const cfg=ledger.find(e=>e.id==="config");
+  renderSplits();
   $("#requests").innerHTML=""; $("#paidIn").innerHTML=""; $("#reqWrap").style.display="none";
   if(mode!=="cloud"){
     $("#fundSetup").style.display="none"; $("#entryWrap").style.display="none"; $("#fundLog").innerHTML="";
@@ -1272,14 +1331,14 @@ function renderMoney(){
       const paid=paidEntries.filter(e=>String(e.who)===String(c.n)).reduce((a,e)=>a+(e.amount||0),0);
       const ok=share>0 && paid>=share;
       const status=share>0?(ok?`<span class="lock ok2">Paid</span>`:`<span class="lock openc">Owes ${usd(share-paid)}</span>`):`<span class="small">${usd(paid)} paid</span>`;
-      return `<div class="row paidrow"><div><div class="t">Cabin ${c.n} · ${esc(c.names.join(" & "))}</div><div class="n">${share>0?`${usd(paid)} of ${usd(share)}`:`${usd(paid)} paid in`}</div></div>${status}</div>`;
+      return `<div class="row paidrow"><div><div class="t">${esc(cabLabel(c.n))}</div><div class="n">Cabin ${c.n} · ${share>0?`${usd(paid)} of ${usd(share)}`:`${usd(paid)} paid in`}</div></div>${status}</div>`;
     }).join("");
     const recent=paidEntries.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,6).map(e=>`<div class="row paidrow"><div class="small">${esc(e.date||"")} · ${esc(e.note||"Cabin "+e.who)} · ${usd(e.amount||0)}</div>${holderOk?`<button class="x" data-act="void" data-id="${esc(e.id)}">Void</button>`:""}</div>`).join("");
     const nPaid=couples.filter(c=>share>0&&paidEntries.filter(e=>String(e.who)===String(c.n)).reduce((a,e)=>a+(e.amount||0),0)>=share).length;
     const totPaid=paidEntries.reduce((a,e)=>a+(e.amount||0),0);
     pbox.innerHTML=`<details class="panel" data-k="money-paid" ${isOpen("money-paid",false)?"open":""} style="margin-top:14px"><summary><span class="dsum"><b>Paid in</b><span class="rt">${share>0?`${nPaid} of ${couples.length} couples paid`:`${usd(totPaid)} so far`}</span></span></summary><div class="inner"><div class="panel">${rowsHtml}</div>`+
       (holderOk?`<div class="panel pad2" style="margin-top:10px"><div style="font-weight:600;margin-bottom:6px">Record a payment</div><div class="form" style="margin-top:0">
-        <div class="two2"><select id="pdCabin" aria-label="Which cabin paid">${couples.map(c=>`<option value="${c.n}">Cabin ${c.n} · ${esc(c.names.join(" & "))}</option>`).join("")}</select><input type="number" id="pdAmt" min="0.01" step="0.01" placeholder="Amount ($)" aria-label="Amount paid in"></div>
+        <div class="two2"><select id="pdCabin" aria-label="Which cabin paid">${couples.map(c=>`<option value="${c.n}">${esc(cabLabel(c.n))} (Cabin ${c.n})</option>`).join("")}</select><input type="number" id="pdAmt" min="0.01" step="0.01" placeholder="Amount ($)" aria-label="Amount paid in"></div>
         <button class="btn buoy" type="button" data-act="recordPaid">Record payment</button>
         <div class="two2" style="margin-top:6px"><input type="number" id="pdShare" min="0" step="0.01" placeholder="Each couple's share ($)" value="${share?(share/100):""}" aria-label="Each couple's share in dollars"><button class="btn ghost" type="button" data-act="setShare">Set share</button></div>
         <div class="msg" id="pdMsg"></div></div></div>`:"")+
@@ -1291,7 +1350,7 @@ function renderMoney(){
     <div class="bar ${low?"low":""}"><i style="width:${Math.max(0,Math.min(100,Math.round(f.pct*100)))}%"></i></div>
     <div class="small">${usd(f.spent)} spent of ${usd(f.total)}${f.top?` (includes ${usd(f.top)} in top-ups)`:""} · held by ${esc(cfg.holder)}</div>
     ${low?`<div class="warn" style="margin:10px 0 0">The balance is under ${cfg.alertPct||20}% of the fund. Time to pass the hat.</div>`:""}</div>`;
-  const entries=ledger.filter(e=>e.id!=="config"&&e.kind&&e.kind!=="paid"&&e.kind!=="request").sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0));
+  const entries=ledger.filter(e=>e.id!=="config"&&e.kind&&e.kind!=="paid"&&e.kind!=="request"&&e.kind!=="split").sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0));
   if(!entries.length){ $("#fundLog").innerHTML='<div class="empty">No entries yet.</div>'; return; }
   const groups={}; entries.forEach(e=>{(groups[e.date]=groups[e.date]||[]).push(e)});
   const emoji=(c)=>(LCATS.find(x=>x[0]===c)||["","💬"])[1];
@@ -1749,13 +1808,27 @@ document.addEventListener("click", async (e)=>{
       const dollars=parseFloat($("#pdAmt").value), n=$("#pdCabin").value;
       if(!(dollars>0)){ $("#pdMsg").textContent="Enter the amount."; return; }
       const c=cabinCouples().find(x=>String(x.n)===String(n));
-      await setDoc(doc(collection(db,"hubLedger")),{kind:"paid",who:String(n),amount:Math.round(dollars*100),cat:"Paid in",note:"Cabin "+n+" · "+(c?c.names.join(" & "):""),date:todayStr(),by:myName,createdAt:Date.now(),voided:false});
+      await setDoc(doc(collection(db,"hubLedger")),{kind:"paid",who:String(n),amount:Math.round(dollars*100),cat:"Paid in",note:cabLabel(n)+" · Cabin "+n,date:todayStr(),by:myName,createdAt:Date.now(),voided:false});
       $("#pdAmt").value=""; $("#pdMsg").textContent="Recorded.";
     }
     else if(act==="setShare"){
       const dollars=parseFloat($("#pdShare").value);
       if(!(dollars>=0)){ $("#pdMsg").textContent="Enter each couple's share."; return; }
       await updateDoc(doc(db,"hubLedger","config"),{share:Math.round(dollars*100)}); $("#pdMsg").textContent="Share set.";
+    }
+    else if(act==="splitTog"){ const n=t.dataset.n; if(!splitSel) splitSel=new Set(); splitSel.has(n)?splitSel.delete(n):splitSel.add(n); renderSplits(); }
+    else if(act==="splitAdd"){
+      if(needName()) return;
+      const dollars=parseFloat($("#spAmt").value), mine=myCabinN();
+      if(!(dollars>0)){ $("#spMsg").textContent="Enter the total you paid."; return; }
+      const w=[...(splitSel||[])].filter(Boolean); if(!w.includes(mine)) w.push(mine);
+      if(w.length<2){ $("#spMsg").textContent="Pick at least one other couple."; return; }
+      await setDoc(doc(collection(db,"hubLedger")),{kind:"split",amount:Math.round(dollars*100),cat:$("#spCat").value,note:$("#spNote").value.trim(),date:todayStr(),by:myName,payerCabin:mine,with:w.sort(),paid:{},createdAt:Date.now(),voided:false});
+      $("#spAmt").value=""; $("#spNote").value=""; $("#spMsg").textContent="Logged. Everyone can see who owes what.";
+    }
+    else if(act==="splitPaid"){
+      const n=t.dataset.n; const e2=ledger.find(x=>x.id===id); if(!e2) return;
+      await updateDoc(doc(db,"hubLedger",id),{paid:Object.assign({},e2.paid||{},{[n]:true})});
     }
     else if(act==="saveEmerg"){ await setDoc(doc(db,"hubPassage","settings"),{emergency:$("#emText").value.trim()},{merge:true}); $("#emMsg").textContent="Saved."; }
     else if(act==="saveLinks"){
@@ -1929,7 +2002,7 @@ if(TABS.includes(initialTab)) showTab(initialTab);
 
 /* ───── PIN gate (a courtesy lock for the crew, not security) ───── */
 const PIN="0212";
-const BUILD="r15";   // bumped on every release so open copies know a newer one exists
+const BUILD="r16";   // bumped on every release so open copies know a newer one exists
 function tryPin(){
   const v=$("#pin").value.replace(/\D/g,"");
   if(v.length<4) return;
