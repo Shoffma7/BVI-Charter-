@@ -55,6 +55,7 @@ jobs:
           grep -n "FirebaseMessaging" ios/App/Podfile
           gem install xcodeproj --user-install >/dev/null 2>&1 || true
           ruby native/configure.rb
+          grep -c "GoogleService-Info.plist in Resources" ios/App/App.xcodeproj/project.pbxproj || { echo 'Firebase plist NOT in app resources'; exit 1; }
           (cd ios/App && pod install)
 
       - name: Write App Store Connect API key

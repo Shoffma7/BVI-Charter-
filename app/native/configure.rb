@@ -15,4 +15,12 @@ proj.targets.each do |t|
     s['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
   end
 end
+# Firebase config must be inside the app bundle or FirebaseApp.configure() crashes at launch
+app = proj.targets.find { |t| t.name == 'App' }
+group = proj.main_group.find_subpath('App', true)
+plist = 'GoogleService-Info.plist'
+ref = group.files.find { |f| f.path == plist } || group.new_file(plist)
+unless app.resources_build_phase.files_references.include?(ref)
+  app.resources_build_phase.add_file_reference(ref)
+end
 proj.save
