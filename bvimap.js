@@ -217,9 +217,9 @@ function init(root){
  const far=()=>$("bm-map").classList.toggle("bm-far",map.getZoom()<12.5);map.on("zoomend",far);far();
  const tidy=()=>{const keep=[];mk.filter(m=>map.hasLayer(m)).forEach(m=>{const e=m.getTooltip().getElement();if(!e)return;const q=e.getBoundingClientRect(),hit=keep.some(k=>q.left<k.right&&q.right>k.left&&q.top<k.bottom&&q.bottom>k.top);e.style.opacity=hit?0:.95;if(!hit)keep.push(q)})};
  map.on("zoomend moveend layeradd",()=>{clearTimeout(tidy.t);tidy.t=setTimeout(tidy,60)});
- pick(0,true);
+ pick(0,true);window.BVIMAP.pick=d=>pick(d);
  new ResizeObserver(()=>map.invalidateSize()).observe($("bm-map"));
  setTimeout(()=>map.invalidateSize(),60);
 }
-window.BVIMAP={init};
+window.BVIMAP={init,pick:()=>{}};
 })();
