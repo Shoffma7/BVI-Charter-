@@ -427,6 +427,7 @@
       <button class="tile" type="button" data-tab="boat"><span class="ti" aria-hidden="true">⛵</span><b>Boat</b><span class="sub">What is aboard</span></button>
       <button class="tile" type="button" data-tab="stops"><span class="ti" aria-hidden="true">📍</span><b>Stops</b><span class="sub">Anchorage guide</span></button>
       <button class="tile" type="button" data-tab="info"><span class="ti" aria-hidden="true">📋</span><b>Trip info</b><span class="sub">Dates, rules, emergency</span></button>
+      <button class="tile" type="button" data-tab="map"><span class="ti" aria-hidden="true">🗺️</span><b>Map</b><span class="sub">Route, spots, fishing</span></button>
       <button class="tile" type="button" data-tab="links"><span class="ti" aria-hidden="true">🌤️</span><b>Links</b><span class="sub">Weather and charts</span></button>
     </div>
 
@@ -619,7 +620,7 @@
 
 <!-- CREW -->
 <section class="tab" id="tab-crew"><div class="pad">
-  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="links">Links</button></div>
+  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="map">Map</button><button data-tab="links">Links</button></div>
   <h2>The crew</h2>
   <details class="panel" data-k="crew-cabins" open>
     <summary>Cabins</summary>
@@ -659,7 +660,7 @@
 
 <!-- BOAT -->
 <section class="tab" id="tab-boat"><div class="pad">
-  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="links">Links</button></div>
+  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="map">Map</button><button data-tab="links">Links</button></div>
   <h2>Crude Escape</h2>
   <p class="lead">2026 Fountaine Pajot Aura 51 · BVI Yacht Charters, Road Town</p>
   <div class="stat">
@@ -698,7 +699,7 @@
 
 <!-- INFO -->
 <section class="tab" id="tab-info"><div class="pad">
-  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="links">Links</button></div>
+  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="map">Map</button><button data-tab="links">Links</button></div>
   <h2>Trip info</h2>
   <div class="panel">
     <div class="row"><div><div class="t">Charter dates</div><div class="n">Feb 12 – 19, 2027</div></div></div>
@@ -749,7 +750,7 @@
 <!-- LINKS -->
 <!-- STOPS -->
 <section class="tab" id="tab-stops"><div class="pad">
-  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="links">Links</button></div>
+  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="map">Map</button><button data-tab="links">Links</button></div>
   <h2>Stop guide</h2>
   <p class="lead">What to expect at each likely stop. It's saved in the app, so it works with no signal.</p>
   <input type="search" id="stopQ" placeholder="Search stops, bars, snorkeling…" aria-label="Search stops" style="margin-bottom:10px">
@@ -769,8 +770,14 @@
   <p class="small" style="margin-top:14px">Compiled from public cruising guides. Conditions, prices and opening hours change, and a north swell can close some anchorages. Confirm mooring availability on BoatyBall and the day's plan with the skipper.</p>
 </div></section>
 
+<section class="tab" id="tab-map"><div class="pad">
+  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="map" class="sel">Map</button><button data-tab="links">Links</button></div>
+  <h2>Route map</h2>
+  <p class="lead">Tap a day to watch the boat sail it, or a filter to see every snorkel, beach, sight, fishing or food spot. Works with no signal.</p>
+  <div id="bmRoot"><p class="small">Loading the map…</p></div>
+</div></section>
 <section class="tab" id="tab-links"><div class="pad">
-  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="links">Links</button></div>
+  <div class="seg"><button data-tab="info">Trip info</button><button data-tab="crew">Crew</button><button data-tab="boat">Boat</button><button data-tab="stops">Stops</button><button data-tab="map">Map</button><button data-tab="links">Links</button></div>
   <h2>Links</h2>
   <p class="lead">These open in your browser. Some need their own account, noted below. Download offline charts before we leave home.</p>
   <div id="sharedLinks"></div>
@@ -1973,13 +1980,26 @@ $("#addBtn").addEventListener("click", async ()=>{
 function showTab(name){
   curTab=name;
   document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("active",s.id==="tab-"+name));
-  const bar=["boat","links","crew","stops"].includes(name)?"info":name;
+  const bar=["boat","links","crew","stops","map"].includes(name)?"info":name;
   document.querySelectorAll(".tabbar button").forEach(b=>b.classList.toggle("sel",b.dataset.tab===bar));
   document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("sel",b.dataset.tab===name));
   try{ history.replaceState(null,"","#"+name); }catch(e){}
   window.scrollTo({top:0});
+  if(name==="map") openMap();
 }
-const TABS=["home","plan","gear","polls","money","info","crew","boat","links","stops"];
+
+/* ───── route map: Leaflet and the map module load on first open, then come from the offline cache ───── */
+let mapLoad=null;
+function loadJs(src){ return new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>no(new Error(src)); document.head.appendChild(s); }); }
+function openMap(){
+  const root=$("#bmRoot"); if(!root) return;
+  if(!mapLoad){
+    const l=document.createElement("link"); l.rel="stylesheet"; l.href="leaflet.css"; document.head.appendChild(l);
+    mapLoad=loadJs("leaflet.js").then(()=>loadJs("bvimap.js")).catch(e=>{ mapLoad=null; throw e; });
+  }
+  mapLoad.then(()=>window.BVIMAP.init(root)).catch(()=>{ root.innerHTML='<p class="small">The map could not load. Open this tab once with a signal and it will stay saved on your phone.</p>'; });
+}
+const TABS=["home","plan","gear","polls","money","info","crew","boat","links","stops","map"];
 function routeFromHash(){ const t=(location.hash||"").replace("#",""); if(TABS.includes(t)) showTab(t); }
 window.addEventListener("hashchange",routeFromHash);
 
@@ -2002,7 +2022,7 @@ if(TABS.includes(initialTab)) showTab(initialTab);
 
 /* ───── PIN gate (a courtesy lock for the crew, not security) ───── */
 const PIN="0212";
-const BUILD="r16";   // bumped on every release so open copies know a newer one exists
+const BUILD="r17";   // bumped on every release so open copies know a newer one exists
 function tryPin(){
   const v=$("#pin").value.replace(/\D/g,"");
   if(v.length<4) return;

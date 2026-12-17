@@ -1,8 +1,8 @@
 /* BVI hub offline shell. Bump VERSION to force everyone onto a fresh cache. */
-const VERSION="bvihub-v2";
-const SHELL=["hub.html","baths.jpg","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png"];
+const VERSION="bvihub-v3";
+const SHELL=["hub.html","leaflet.js","leaflet.css","bvimap.js","baths.jpg","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png"];
 const CDN=["www.gstatic.com","fonts.googleapis.com","fonts.gstatic.com"];
-const MINE=/\/(hub\.html|baths\.jpg|manifest\.webmanifest|icon-192\.png|icon-512\.png|apple-touch-icon\.png)$/;
+const MINE=/\/(hub\.html|leaflet\.js|leaflet\.css|bvimap\.js|baths\.jpg|manifest\.webmanifest|icon-192\.png|icon-512\.png|apple-touch-icon\.png)$/;
 self.addEventListener("install",(e)=>{ e.waitUntil(caches.open(VERSION).then(c=>Promise.all(SHELL.map(u=>c.add(new Request(u,{cache:"reload"})).catch(()=>{})))).then(()=>self.skipWaiting())); });
 self.addEventListener("activate",(e)=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
 async function check(client,build){
