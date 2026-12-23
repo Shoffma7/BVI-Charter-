@@ -302,7 +302,7 @@
 </head>
 <body>
 <div id="offBar" role="status">You're offline. Showing the last info we have.</div>
-<script>document.documentElement.classList.add("unlocked");</script>
+<script>try{if(localStorage.getItem("bviHubPin")==="ok")document.documentElement.classList.add("unlocked")}catch(e){}</script>
 <div id="gate" role="dialog" aria-modal="true" aria-label="Enter crew PIN">
   <svg class="scene" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
     <defs>
@@ -468,6 +468,7 @@
       </div>
     </div></details>
     <div class="homefoot"><a href="https://bvi.sanklpa.com/privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <button class="x" type="button" data-act="removeMe">Remove me from the crew</button></div>
+    <div style="margin-top:14px"><button class="x" data-act="lock">Lock this device</button></div>
   </div>
 </section>
 
@@ -2051,9 +2052,9 @@ showTab("home");
 renderAll();
 if(TABS.includes(initialTab)) showTab(initialTab);
 
-/* ───── PIN gate: removed Dec 19, 2026. The page is always unlocked; the code below is inert ───── */
+/* ───── PIN gate (a courtesy lock for the crew, not security) ───── */
 const PIN="0212";
-const BUILD="r19";   // bumped on every release so open copies know a newer one exists
+const BUILD="r20";   // bumped on every release so open copies know a newer one exists
 function tryPin(){
   const v=$("#pin").value.replace(/\D/g,"");
   if(v.length<4) return;
