@@ -1,5 +1,5 @@
 /* BVI hub offline shell. Bump VERSION to force everyone onto a fresh cache. */
-const VERSION="bvihub-v3";
+const VERSION="bvihub-v4";
 const SHELL=["hub.html","leaflet.js","leaflet.css","bvimap.js","baths.jpg","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png"];
 const CDN=["www.gstatic.com","fonts.googleapis.com","fonts.gstatic.com"];
 const MINE=/\/(hub\.html|leaflet\.js|leaflet\.css|bvimap\.js|baths\.jpg|manifest\.webmanifest|icon-192\.png|icon-512\.png|apple-touch-icon\.png)$/;
