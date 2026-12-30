@@ -82,4 +82,13 @@ function reminderMessage(n, day) {
   return { title: `Tomorrow · Day ${n}`, body: parts.join(" · ").slice(0, 160), tab: "plan" };
 }
 
-module.exports = { TRIP_START, TRIP_DAYS, TZ, norm, routeSet, pickRecipients, exceptAuthor, planChangeMessage, localDate, addDays, tomorrowsDay, reminderMessage, dayNumber };
+// An organizer message: 1-140 characters, sent as typed.
+function announcementMessage(a) {
+  const text = String((a && a.text) || "").trim();
+  if (!text || text.length > 140) return { ok: false };
+  const first = norm(String((a && a.by) || "").split(" ")[0]);
+  const who = first ? first.charAt(0).toUpperCase() + first.slice(1, 20) : "";
+  return { ok: true, title: who ? `Message from ${who}` : "Crew message", body: text };
+}
+
+module.exports = { announcementMessage, TRIP_START, TRIP_DAYS, TZ, norm, routeSet, pickRecipients, exceptAuthor, planChangeMessage, localDate, addDays, tomorrowsDay, reminderMessage, dayNumber };

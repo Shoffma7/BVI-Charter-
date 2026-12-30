@@ -47,4 +47,11 @@ assert.strictEqual(m.title, "Tomorrow · Day 4");
 assert.strictEqual(m.body, "Cooper → Virgin Gorda · depart 9:00am · arrive 1:00pm · mooring: BoatyBall");
 m = L.reminderMessage(5, { from: "A", to: "B" });
 assert.strictEqual(m.body, "A → B", "no invented times");
+// ---- announcements
+assert.strictEqual(L.announcementMessage({ text: "   " }).ok, false);
+assert.strictEqual(L.announcementMessage({ text: "x".repeat(141) }).ok, false);
+assert.strictEqual(L.announcementMessage(null).ok, false);
+m = L.announcementMessage({ text: "  Taxi leaves 10:30  ", by: "spencer Hoffman" });
+assert.deepStrictEqual(m, { ok: true, title: "Message from Spencer", body: "Taxi leaves 10:30" });
+assert.strictEqual(L.announcementMessage({ text: "hi" }).title, "Crew message");
 console.log("all tests passed");

@@ -81,3 +81,22 @@ exports.eveningReminder = onSchedule({ schedule: "0 19 * * *", timeZone: L.TZ, r
   if (!m) { console.log("no reminder for", t.id, "(route not set)"); return; }
   await send(await devices("plan"), m.title, m.body, m.tab);
 });
+
+// An organizer's typed message (Plan tab, organizers only). Goes to every registered phone, once, with a 30 second gap.
+exports.onAnnouncement = onDocumentCreated({ document: "hubAnnouncements/{id}", region: REGION }, async (ev) => {
+  const ref = ev.data.ref;
+  const v = L.announcementMessage(ev.data.data());
+  if (!v.ok) { await ref.update({ result: { error: "invalid" } }); return; }
+  const gap = db.collection("hubSystem").doc("lastAnnouncement");
+  const open = await db.runTransaction(async (tx) => {
+    const s = await tx.get(gap);
+    if (s.exists && Date.now() - Number(s.data().at || 0) < 30000) return false;
+    tx.set(gap, { at: Date.now() });
+    return true;
+  });
+  if (!open) { await ref.update({ result: { error: "too_soon" } }); return; }
+  if (!(await pushOn())) { await ref.update({ result: { error: "paused" } }); return; }
+  const list = await devices();
+  const n = await send(list, v.title, v.body, "home");
+  await ref.update({ result: { sentTo: n, of: list.length, at: Date.now() } });
+});

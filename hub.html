@@ -419,6 +419,7 @@
       <button class="statgo" type="button" data-tab="money"><b id="st-bal">–</b><span>trip fund ›</span></button>
     </div>
     <div id="todayCard"></div>
+    <div id="msgCard"></div>
     <div id="needsCard"></div>
 
     <div class="tiles" id="tiles">
@@ -484,6 +485,12 @@
   </details>
   <div style="height:12px"></div>
   <div id="planOrg"></div>
+  <details class="panel" id="annBox" style="display:none"><summary>Message the crew</summary><div class="inner">
+    <p class="small" style="margin-bottom:8px">Sends a notification to every crew phone with notifications on, and shows on Home. Keep it short. It can't be unsent.</p>
+    <textarea id="annText" rows="2" maxlength="140" placeholder="e.g. Taxi to the marina leaves 10:30, not 11" aria-label="Message to the crew"></textarea>
+    <div style="margin-top:8px"><button class="btn" type="button" data-act="sendAnn">Send to crew</button></div>
+    <div class="msg" id="annMsg"></div>
+  </div></details>
   <div id="planList"></div>
 </div></section>
 
@@ -954,6 +961,7 @@ if (configured) {
     listen(col,(a)=>{items=a; renderGear();});
     listen(collection(db,"hubPassage"),(a)=>{days=a; renderPlan();});
     listen(collection(db,"hubPulse"),(a)=>{polls=a; renderPolls(); renderHomeStats();});
+    listen(collection(db,"hubAnnouncements"),(a)=>{notes=a; renderMsgs();});
     listen(collection(db,"hubLedger"),(a)=>{ledger=a; renderMoney(); renderHomeStats();});
     listen(collection(db,"hubCrew"),(a)=>{
       crew=a; crewLoaded=true; renderCrew(); renderGear(); renderMoney();
@@ -1015,6 +1023,7 @@ const mustOf=(i)=>typeof i.must==="boolean" ? i.must : !!(SEEDS.find(s=>s.id===i
 const approved=(i)=>i.status!=="suggested";
 const GEAR_DEADLINE=Date.UTC(2027,1,1,6,0,0);   // Feb 1, 2027 midnight Central
 const ORG_CODE="7727";                          // organizer code. Change it here if you like.
+let notes=[];
 let isOrg=false; try{ isOrg=localStorage.getItem("bviHubOrg")==="1"; }catch(e){}
 let gearView="boat";
 
@@ -1133,6 +1142,7 @@ function keepInputs(box,fn){
 let editingDay=null;
 const settings=()=>days.find(d=>d.id==="settings")||{};
 function renderPlan(){
+  const ab=$("#annBox"); if(ab) ab.style.display=isOrg?"":"none";
   const box=$("#planList");
   if(mode!=="cloud"){ box.innerHTML='<div class="empty">The plan needs sync. Add the Firebase config to hub.html.</div>'; return; }
   renderHomeStats(); renderSettings();
@@ -1201,6 +1211,18 @@ function renderNeeds(){
     if(isOrg){ const n=items.filter(i=>!approved(i)).length; if(n) add("🎒",`${n} gear suggestion${n===1?"":"s"} to review`,'data-tab="gear"'); }
   }
   box.innerHTML=`<div class="needs"><h3>Needs you</h3>${rows.length?rows.join(""):'<div class="allset">You\'re all caught up. ✓</div>'}</div>`;
+}
+
+/* ───── crew messages: the latest organizer message, so a missed notification is still readable on Home ───── */
+function renderMsgs(){
+  const box=$("#msgCard"); if(!box) return;
+  const cutoff=Date.now()-3*864e5;
+  const list=notes.filter(n=>n&&n.text&&Number(n.at)>cutoff).sort((a,b)=>b.at-a.at).slice(0,2);
+  if(!list.length){ box.innerHTML=""; return; }
+  box.innerHTML=`<div class="needs"><h3>Crew message</h3>${list.map(n=>{
+    const when=new Date(n.at).toLocaleString("en-US",{weekday:"short",hour:"numeric",minute:"2-digit"});
+    return `<div style="margin:6px 0"><div>${esc(n.text)}</div><div class="small">${esc(String(n.by||"").split(" ")[0]||"Organizer")} · ${esc(when)}</div></div>`;
+  }).join("")}</div>`;
 }
 
 /* ───── polls ───── */
@@ -1449,7 +1471,7 @@ function fillCrewForm(c){
 }
 const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 
-function renderAll(){ renderStops(); renderWho(); renderGear(); renderPlan(); renderPolls(); renderMoney(); renderCrew(); renderSettings(); }
+function renderAll(){ renderMsgs(); renderStops(); renderWho(); renderGear(); renderPlan(); renderPolls(); renderMoney(); renderCrew(); renderSettings(); }
 
 /* ───── settings: emergency card and shared links ───── */
 const safeUrl=(u)=>/^https:\/\//i.test(String(u||""))?String(u):"";
@@ -1906,6 +1928,25 @@ document.addEventListener("click", async (e)=>{
       await updateDoc(doc(db,"hubPassage",id),fields);
     }
 
+    else if(act==="sendAnn"){
+      if(!isOrg) return;
+      const m=$("#annMsg"), t=$("#annText").value.trim();
+      if(!t){ m.textContent="Type a message first."; return; }
+      if(needName()) return;
+      if(!confirm("Send this to every crew phone now?\n\n\u201c"+t+"\u201d\n\nIt can't be unsent.")) return;
+      m.textContent="Sending…";
+      const ref=doc(collection(db,"hubAnnouncements")); let tm;
+      const un=onSnapshot(ref,(snap)=>{
+        const r=snap.data()&&snap.data().result; if(!r) return;
+        un(); clearTimeout(tm);
+        if(r.error==="too_soon") m.textContent="Wait a minute between messages. Nothing was sent.";
+        else if(r.error==="paused") m.textContent="Notifications are paused (emergency stop). It is saved on Home only.";
+        else if(r.error) m.textContent="That message couldn't be sent.";
+        else { m.textContent=`Sent to ${r.sentTo} of ${r.of} phones.`; $("#annText").value=""; }
+      });
+      tm=setTimeout(()=>{ un(); m.textContent="Saved, but delivery is slow. Check your connection."; },20000);
+      await setDoc(ref,{text:t,by:myName,at:Date.now()});
+    }
     else if(act==="postPoll"){
       if(needName()) return;
       const q=$("#pq").value.trim();
@@ -2054,7 +2095,7 @@ if(TABS.includes(initialTab)) showTab(initialTab);
 
 /* ───── PIN gate (a courtesy lock for the crew, not security) ───── */
 const PIN="0212";
-const BUILD="r21";   // bumped on every release so open copies know a newer one exists
+const BUILD="r22";   // bumped on every release so open copies know a newer one exists
 function tryPin(){
   const v=$("#pin").value.replace(/\D/g,"");
   if(v.length<4) return;
