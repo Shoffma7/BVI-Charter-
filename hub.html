@@ -460,11 +460,11 @@
       <p class="small">Open the icon once with internet. It asks for the PIN and your name again, because an installed icon keeps its own data. After that it works without a signal.</p>
     </div></details>
     <details class="panel" id="notifPanel" data-k="home-notif" style="display:none"><summary>Notifications</summary><div class="inner">
-      <div id="notifOff"><p class="small" style="margin-bottom:10px">Get a ping when there's a new poll, an expense waiting for the fund holder, or a change to the week plan. Nothing else.</p><button class="btn" type="button" data-act="pushOn">Turn on notifications</button></div>
+      <div id="notifOff"><p class="small" style="margin-bottom:10px">Get a ping when there's a new poll, an expense waiting for the fund holder, a change to the week plan, or a reminder of tomorrow's plan at 7 pm each evening of the trip. Nothing else.</p><button class="btn" type="button" data-act="pushOn">Turn on notifications</button></div>
       <div id="notifOn" style="display:none"><p class="small" style="margin-bottom:8px">Notifications are on. Choose what you get:</p>
         <label class="prefrow"><input type="checkbox" data-pref="polls"> New polls</label>
         <label class="prefrow"><input type="checkbox" data-pref="money"> Expenses waiting for me (fund holder)</label>
-        <label class="prefrow"><input type="checkbox" data-pref="plan"> Plan changes</label>
+        <label class="prefrow"><input type="checkbox" data-pref="plan"> Plan changes and tomorrow's plan</label>
       </div>
     </div></details>
     <div class="homefoot"><a href="https://bvi.sanklpa.com/privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <button class="x" type="button" data-act="removeMe">Remove me from the crew</button></div>
@@ -2054,7 +2054,7 @@ if(TABS.includes(initialTab)) showTab(initialTab);
 
 /* ───── PIN gate (a courtesy lock for the crew, not security) ───── */
 const PIN="0212";
-const BUILD="r20";   // bumped on every release so open copies know a newer one exists
+const BUILD="r21";   // bumped on every release so open copies know a newer one exists
 function tryPin(){
   const v=$("#pin").value.replace(/\D/g,"");
   if(v.length<4) return;
