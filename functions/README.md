@@ -1,4 +1,4 @@
-Deploy from the repo root on any computer with Node 20:
+Deploy from the repo root on any computer with Node 22 or newer:
   npm i -g firebase-tools && firebase login
   cd functions && npm install && npm test && cd ..
   firebase deploy --only functions,firestore:rules
