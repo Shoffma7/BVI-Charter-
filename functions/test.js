@@ -52,6 +52,6 @@ assert.strictEqual(L.announcementMessage({ text: "   " }).ok, false);
 assert.strictEqual(L.announcementMessage({ text: "x".repeat(141) }).ok, false);
 assert.strictEqual(L.announcementMessage(null).ok, false);
 m = L.announcementMessage({ text: "  Taxi leaves 10:30  ", by: "spencer Hoffman" });
-assert.deepStrictEqual(m, { ok: true, title: "Message from Spencer", body: "Taxi leaves 10:30" });
-assert.strictEqual(L.announcementMessage({ text: "hi" }).title, "Crew message");
+assert.deepStrictEqual(m, { ok: true, title: "Message from Crude Escape", body: "Taxi leaves 10:30" });
+assert.strictEqual(L.announcementMessage({ text: "hi" }).title, "Message from Crude Escape");
 console.log("all tests passed");

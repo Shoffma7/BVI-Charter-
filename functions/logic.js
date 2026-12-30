@@ -86,9 +86,7 @@ function reminderMessage(n, day) {
 function announcementMessage(a) {
   const text = String((a && a.text) || "").trim();
   if (!text || text.length > 140) return { ok: false };
-  const first = norm(String((a && a.by) || "").split(" ")[0]);
-  const who = first ? first.charAt(0).toUpperCase() + first.slice(1, 20) : "";
-  return { ok: true, title: who ? `Message from ${who}` : "Crew message", body: text };
+  return { ok: true, title: "Message from Crude Escape", body: text };
 }
 
 module.exports = { announcementMessage, TRIP_START, TRIP_DAYS, TZ, norm, routeSet, pickRecipients, exceptAuthor, planChangeMessage, localDate, addDays, tomorrowsDay, reminderMessage, dayNumber };
